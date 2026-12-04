@@ -232,6 +232,58 @@ fn downloads_older_than_the_cutoff_are_archived() {
 }
 
 #[test]
+fn desktop_items_older_than_a_week_are_archived() {
+    let h = Home::new();
+    h.config("mode = \"move\"\n");
+    let old = h.write("Desktop/Screenshot 2026-12-03 at 16.44.10.png", "png");
+    set_mtime(
+        &old,
+        SystemTime::from(h.now) - Duration::from_secs(8 * 86_400),
+    );
+    let recent = h.write("Desktop/Screenshot 2026-12-04 at 11.04.56.png", "png");
+    set_mtime(
+        &recent,
+        SystemTime::from(h.now) - Duration::from_secs(5 * 86_400),
+    );
+    h.write("Desktop/.DS_Store", "ds");
+    h.write("Desktop/.localized", "");
+
+    let out = h.ok(&["run"]);
+    assert!(out.contains("old desktop item"), "{out}");
+
+    let months: Vec<_> = fs::read_dir(h.p("Documents/Archive"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(months.len(), 1);
+    assert!(
+        months[0]
+            .join("Screenshot 2026-12-03 at 16.44.10.png")
+            .is_file()
+    );
+    for kept in [
+        "Screenshot 2026-12-04 at 11.04.56.png",
+        ".DS_Store",
+        ".localized",
+    ] {
+        assert!(h.p("Desktop").join(kept).exists(), "{kept} should stay");
+    }
+
+    h.ok(&["undo"]);
+    assert!(
+        h.p("Desktop/Screenshot 2026-12-03 at 16.44.10.png")
+            .is_file()
+    );
+
+    h.config("mode = \"move\"\ndesktop_days = 30\n");
+    h.ok(&["run"]);
+    assert!(
+        h.p("Desktop/Screenshot 2026-12-03 at 16.44.10.png")
+            .exists()
+    );
+}
+
+#[test]
 fn the_cutoff_is_configurable() {
     let h = Home::new();
     h.config("mode = \"move\"\ndownloads_days = 30\n");

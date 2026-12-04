@@ -1,5 +1,5 @@
 //! Deciding what to move: strays at the top of the home directory, and old
-//! items in Downloads. Nothing here changes the file system.
+//! items in Downloads and on the Desktop. Nothing here changes the file system.
 
 use std::collections::HashSet;
 use std::fs::Metadata;
@@ -23,6 +23,7 @@ pub const MIN_AGE: Duration = Duration::from_secs(60 * 60);
 pub enum Reason {
     Stray,
     Download,
+    Desktop,
 }
 
 impl std::fmt::Display for Reason {
@@ -30,6 +31,7 @@ impl std::fmt::Display for Reason {
         f.write_str(match self {
             Reason::Stray => "stray",
             Reason::Download => "old download",
+            Reason::Desktop => "old desktop item",
         })
     }
 }
@@ -59,7 +61,24 @@ pub fn build(cfg: &Config, ctx: &Ctx) -> Plan {
     let mut plan = Plan::default();
     let mut claimed = HashSet::new();
     strays(cfg, ctx, &mut plan, &mut claimed);
-    downloads(cfg, ctx, &mut plan, &mut claimed);
+    old_items(
+        &cfg.downloads,
+        cfg.downloads_days,
+        Reason::Download,
+        cfg,
+        ctx,
+        &mut plan,
+        &mut claimed,
+    );
+    old_items(
+        &cfg.desktop,
+        cfg.desktop_days,
+        Reason::Desktop,
+        cfg,
+        ctx,
+        &mut plan,
+        &mut claimed,
+    );
     plan
 }
 
@@ -71,7 +90,7 @@ fn fold(name: &str) -> String {
 fn allowed_names(cfg: &Config, ctx: &Ctx) -> HashSet<String> {
     let mut names: HashSet<String> = cfg.allow.iter().map(|n| fold(n)).collect();
     // A destination placed directly in the home directory is never a stray.
-    for dir in [&cfg.inbox, &cfg.archive, &cfg.downloads] {
+    for dir in [&cfg.inbox, &cfg.archive, &cfg.downloads, &cfg.desktop] {
         if dir.parent() == Some(ctx.home.as_path())
             && let Some(name) = dir.file_name()
         {
@@ -104,12 +123,22 @@ fn strays(cfg: &Config, ctx: &Ctx, plan: &mut Plan, claimed: &mut HashSet<String
     }
 }
 
-fn downloads(cfg: &Config, ctx: &Ctx, plan: &mut Plan, claimed: &mut HashSet<String>) {
-    if !cfg.downloads.is_dir() {
+/// Items in `dir` (Downloads or the Desktop) untouched for `days` move to
+/// `<archive>/<YYYY-MM>/`. Unfinished downloads are never moved, wherever they are.
+fn old_items(
+    dir: &Path,
+    days: u64,
+    reason: Reason,
+    cfg: &Config,
+    ctx: &Ctx,
+    plan: &mut Plan,
+    claimed: &mut HashSet<String>,
+) {
+    if !dir.is_dir() {
         return;
     }
-    let cutoff = Duration::from_secs(cfg.downloads_days * 86_400).max(MIN_AGE);
-    for (path, name, meta) in entries(&cfg.downloads, plan) {
+    let cutoff = Duration::from_secs(days * 86_400).max(MIN_AGE);
+    for (path, name, meta) in entries(dir, plan) {
         if name.starts_with('.') || hidden(&meta) {
             continue;
         }
@@ -119,10 +148,7 @@ fn downloads(cfg: &Config, ctx: &Ctx, plan: &mut Plan, claimed: &mut HashSet<Str
             if old {
                 plan.skipped.push(Skip {
                     path,
-                    why: format!(
-                        "unfinished download, untouched for over {} days",
-                        cfg.downloads_days
-                    ),
+                    why: format!("unfinished download, untouched for over {days} days"),
                 });
             }
             continue;
@@ -135,7 +161,7 @@ fn downloads(cfg: &Config, ctx: &Ctx, plan: &mut Plan, claimed: &mut HashSet<Str
         plan.moves.push(Move {
             from: path,
             to,
-            reason: Reason::Download,
+            reason,
         });
     }
 }

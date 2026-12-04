@@ -1,4 +1,4 @@
-//! tidy: keeps the top of your home directory and your Downloads folder tidy.
+//! tidy: keeps the top of your home directory, your Downloads folder and your Desktop tidy.
 
 mod commands;
 mod config;
@@ -19,7 +19,7 @@ use clap::{Parser, Subcommand};
     long_about = "Keeps your home directory free of stray files.\n\n\
         Strays at the top of your home directory (anything that is not a dotfile and not in the \
         allowlist) move to ~/Documents/Inbox/<date>/. Items in ~/Downloads older than 14 days \
-        move to ~/Documents/Archive/<month>/. tidy never deletes or overwrites, logs every move, \
+        and on ~/Desktop older than 7 days move to ~/Documents/Archive/<month>/. tidy never deletes or overwrites, logs every move, \
         and `tidy undo` puts the last run back. It starts in report mode, which changes nothing."
 )]
 struct Cli {
@@ -33,7 +33,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Move strays and old downloads (or, in report mode, list them)
+    /// Move strays, old downloads and old Desktop items (or, in report mode, list them)
     Run {
         /// Only report what would move, whatever the config's mode
         #[arg(long)]

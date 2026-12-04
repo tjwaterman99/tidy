@@ -1,6 +1,6 @@
 # tidy
 
-tidy keeps the top of your home directory and your Downloads folder tidy. It runs once a night as
+tidy keeps the top of your home directory, your Downloads folder and your Desktop tidy. It runs once a night as
 a Homebrew service, never deletes anything, and logs every move so the last run can be undone.
 
 ```
@@ -9,7 +9,8 @@ $ tidy run --dry-run
 2026-11-28T03:00:00-05:00 tidy 0.1.0 run 20261128-030000000-4242 (report mode)
 would move  ~/notes.txt -> ~/Documents/Inbox/2026-11-28/notes.txt  (stray)
 would move  ~/Downloads/invoice.pdf -> ~/Documents/Archive/2026-10/invoice.pdf  (old download)
-tidy: would move 2, 0 errors. Nothing was changed.
+would move  ~/Desktop/Screenshot 2026-11-19 at 09.12.03.png -> ~/Documents/Archive/2026-11/Screenshot 2026-11-19 at 09.12.03.png  (old desktop item)
+tidy: would move 3, 0 errors. Nothing was changed.
 
 $ brew services start tidy  # runs `tidy run` at 03:00 every night
 ```
@@ -25,6 +26,8 @@ $ brew services start tidy  # runs `tidy run` at 03:00 every night
   change time, which also changes when a file is downloaded or moved into the folder, so it stands
   in for Finder's "Date Added". Unfinished downloads (`.crdownload`, `.download`, `.part`) are never
   moved; once they are older than the cutoff, `tidy status` lists them.
+- **Items on `~/Desktop` untouched for 7 days** (screenshots, mostly) go to the same archive, the
+  same way.
 
 What it leaves alone, always:
 
@@ -50,7 +53,7 @@ What it leaves alone, always:
 
 | Command | What it does |
 |---|---|
-| `tidy run [--dry-run]` | Moves strays and old downloads, or lists them in report mode. `--dry-run` forces report mode. |
+| `tidy run [--dry-run]` | Moves strays, old downloads and old Desktop items, or lists them in report mode. `--dry-run` forces report mode. |
 | `tidy status` | The config, the last run and what it moved or would move, and anything needing attention. |
 | `tidy undo [--run <id>] [--dry-run]` | Puts back what a run moved. |
 | `tidy init` | Writes a commented default config if there is none. |
@@ -65,9 +68,11 @@ What it leaves alone, always:
 mode = "report"            # or "move"
 allow = ["Code", "Zotero"] # added to the built-in allowlist
 downloads_days = 14
+desktop_days = 7
 inbox = "~/Documents/Inbox"
 archive = "~/Documents/Archive"
 downloads = "~/Downloads"
+desktop = "~/Desktop"
 ```
 
 Unknown keys are an error, so a typo stops the run instead of being ignored.

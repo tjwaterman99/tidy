@@ -308,9 +308,10 @@ pub fn status(ctx: &Ctx) -> Result<()> {
     }
     println!("inbox      {}/<date>", ctx.show(&cfg.inbox));
     println!(
-        "archive    {}/<month>  (Downloads older than {} days)",
+        "archive    {}/<month>  (Downloads older than {} days, Desktop older than {} days)",
         ctx.show(&cfg.archive),
-        cfg.downloads_days
+        cfg.downloads_days,
+        cfg.desktop_days
     );
     println!("move log   {}", ctx.show(&ctx.moves_log()));
 
