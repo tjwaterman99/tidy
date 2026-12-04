@@ -37,11 +37,17 @@ allow = []
 # Items in Downloads untouched for this many days move to the archive.
 downloads_days = 14
 
+# Items on the Desktop (eg screenshots) untouched for this many days move to
+# the archive.
+desktop_days = 7
+
 # Where things go. "~" is your home directory.
-# Strays go to <inbox>/<YYYY-MM-DD>/, old downloads to <archive>/<YYYY-MM>/.
+# Strays go to <inbox>/<YYYY-MM-DD>/, old downloads and old Desktop items to
+# <archive>/<YYYY-MM>/.
 inbox = "~/Documents/Inbox"
 archive = "~/Documents/Archive"
 downloads = "~/Downloads"
+desktop = "~/Desktop"
 "#;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -66,9 +72,11 @@ struct RawConfig {
     mode: Option<Mode>,
     allow: Option<Vec<String>>,
     downloads_days: Option<u64>,
+    desktop_days: Option<u64>,
     inbox: Option<String>,
     archive: Option<String>,
     downloads: Option<String>,
+    desktop: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -77,9 +85,11 @@ pub struct Config {
     /// The built-in names plus the ones from the file.
     pub allow: Vec<String>,
     pub downloads_days: u64,
+    pub desktop_days: u64,
     pub inbox: PathBuf,
     pub archive: PathBuf,
     pub downloads: PathBuf,
+    pub desktop: PathBuf,
     /// The file the settings came from; `None` when it does not exist.
     pub source: Option<PathBuf>,
 }
@@ -116,12 +126,14 @@ impl Config {
             mode: raw.mode.unwrap_or(Mode::Report),
             allow,
             downloads_days: raw.downloads_days.unwrap_or(14),
+            desktop_days: raw.desktop_days.unwrap_or(7),
             inbox: expand(raw.inbox.as_deref().unwrap_or("~/Documents/Inbox"), home)?,
             archive: expand(
                 raw.archive.as_deref().unwrap_or("~/Documents/Archive"),
                 home,
             )?,
             downloads: expand(raw.downloads.as_deref().unwrap_or("~/Downloads"), home)?,
+            desktop: expand(raw.desktop.as_deref().unwrap_or("~/Desktop"), home)?,
             source,
         })
     }
@@ -209,6 +221,8 @@ mod tests {
         assert_eq!(parsed.mode, Mode::Report);
         assert_eq!(parsed.inbox, home.join("Documents/Inbox"));
         assert_eq!(parsed.downloads_days, 14);
+        assert_eq!(parsed.desktop_days, 7);
+        assert_eq!(parsed.desktop, home.join("Desktop"));
     }
 
     #[test]
